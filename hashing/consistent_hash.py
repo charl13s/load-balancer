@@ -22,17 +22,17 @@ a significant concern.
 
 def H(i: int) -> int:
     """Hash function for mapping request IDs to slots.
-    H(i) = i^2 + 2i + 17
+    Modified for A-4: H(i) = i^3 + i + 17
     """
-    return i * i + 2 * i + 17
+    return i * i * i + i + 17
 
 
 def Phi(i: int, j: int) -> int:
     """Hash function for mapping virtual servers to slots.
-    Phi(i, j) = i^2 + j^2 + 2j + 25
+    Modified for A-4: Phi(i, j) = (i^2 + j^2 + 2j + 25) ^ 0x5A
     i = server_id, j = virtual replica index (0..K-1)
     """
-    return i * i + j * j + 2 * j + 25
+    return (i * i + j * j + 2 * j + 25) ^ 0x5A
 
 
 class ConsistentHash:

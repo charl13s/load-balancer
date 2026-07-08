@@ -27,7 +27,10 @@ logging.basicConfig(
 from flask import Flask, jsonify, request
 
 # === MOCK imports - replace in substeps 3b and 3c =========================
-from _mocks.mock_hash import MockConsistentHash as ConsistentHash
+import sys
+import os
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from hashing.consistent_hash import ConsistentHash
 from _mocks.mock_docker import (
     spawn_server, kill_server, list_servers, is_alive,
 )
