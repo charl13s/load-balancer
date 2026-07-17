@@ -86,10 +86,16 @@ analysis-a3:  ## A-3: failure and recovery test
 	    --lb-url $(LB_URL) --n-requests $(N_REQUESTS) \
 	    --concurrency $(CONCURRENCY) --results-dir results
 
-analysis-a4:  ## A-4: modified hash functions
+analysis-a4:  ## A-4: modified hash functions (restarts LB with HASH_VERSION=v2)
+	@echo ">>> Restarting LB with HASH_VERSION=v2 for A-4"
+	$(MAKE) down
+	HASH_VERSION=v2 $(MAKE) up
 	cd analysis && $(PY) run_experiments.py --experiment a4 \
 	    --lb-url $(LB_URL) --n-requests $(N_REQUESTS) \
 	    --concurrency $(CONCURRENCY) --results-dir results
+	@echo ">>> Restoring v1 for subsequent experiments"
+	$(MAKE) down
+	$(MAKE) up
 
 # ---- Testing ----
 test:  ## Run unit tests (hashing) — assumes venv is active

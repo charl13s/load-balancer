@@ -26,6 +26,7 @@ services:
       HEARTBEAT_INTERVAL: "5"
       HEARTBEAT_TIMEOUT: "2"
       STARTUP_GRACE: "3"
+      HASH_VERSION: "${HASH_VERSION:-v1}"
     restart: unless-stopped
 
 networks:

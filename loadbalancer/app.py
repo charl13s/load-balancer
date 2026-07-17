@@ -44,7 +44,14 @@ if USE_MOCKS:
     )
     logging.getLogger(__name__).info("USE_MOCKS=1 - using mock hash + mock docker")
 else:
-    from consistent_hash import ConsistentHash
+    HASH_VERSION = os.environ.get("HASH_VERSION", "v1")
+    if HASH_VERSION == "v2":
+        from consistent_hash_v2 import ConsistentHash
+        logging.getLogger(__name__).info("HASH_VERSION=v2 - using redesigned hash functions")
+    else:
+        from consistent_hash import ConsistentHash
+        logging.getLogger(__name__).info("HASH_VERSION=v1 - using spec hash functions")
+
     from docker_manager import (
         spawn_server, kill_server, list_servers, is_alive,
     )
