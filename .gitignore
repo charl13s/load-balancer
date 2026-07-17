@@ -16,9 +16,9 @@ venv/
 Thumbs.db
 
 # Project-specific
-analysis/results/*.png
-analysis/results/*.csv
-!analysis/results/.gitkeep
+#analysis/results/*.png
+#analysis/results/*.csv
+#!analysis/results/.gitkeep
 
 # Docker / logs
 *.log
