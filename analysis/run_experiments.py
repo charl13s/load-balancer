@@ -183,29 +183,93 @@ def experiment_a2(lb_url: str, n_requests: int, concurrency: int,
 
 def experiment_a3(lb_url: str, n_requests: int, concurrency: int,
                   results_dir: Path) -> None:
-    """A-3: Test server failure and recovery."""
+    """A-3: kill a running server mid-load, measure how quickly the LB
+    respawns a replacement and requests continue succeeding."""
+    import subprocess
+
     print("\n" + "=" * 60)
-    print("  EXPERIMENT A-3: Server failure and recovery test")
+    print("  EXPERIMENT A-3: Server failure and recovery")
     print("=" * 60)
-    
-    print("  Note: A-3 requires the real LB and Docker manager to kill containers.")
-    print("  Orchestration: ")
-    print("  1. Ensure N=3 servers are running.")
-    print("  2. Send requests, and during the run, manually kill a container or")
-    print("     have the script call a mock endpoint to kill it.")
-    print("  3. Verify the LB's heartbeat replaces the dead container.")
-    
+
     set_server_count(lb_url, 3)
-    # We can run a load test here, but killing a container from outside
-    # needs Docker SDK or a custom endpoint. We will just run a basic test.
-    csv_path = results_dir / "a3_n3_recovery.csv"
-    print(f"\n  Sending {n_requests:,} requests to {lb_url}/home ...")
-    asyncio.run(run_load_test(
-        url=f"{lb_url}/home", n=n_requests,
-        concurrency=concurrency, out_path=csv_path,
-    ))
-    rows = load_csv(csv_path)
-    _print_distribution_summary(rows)
+    time.sleep(1)
+
+    victim = get_replicas(lb_url)["message"]["replicas"][1]
+    print(f"\n  Victim to kill mid-load: {victim}")
+
+    async def send_streaming_load():
+        import aiohttp
+        from load_test import one_request
+        connector = aiohttp.TCPConnector(limit=concurrency)
+        results = []
+        async with aiohttp.ClientSession(connector=connector) as session:
+            for i in range(n_requests):
+                r = await one_request(session, f"{lb_url}/home", i)
+                results.append((time.perf_counter(), *r))
+                if i % 50 == 49:
+                    await asyncio.sleep(0.01)
+        return results
+
+    async def kill_after_delay(delay: float):
+        await asyncio.sleep(delay)
+        kill_time = time.perf_counter()
+        print(f"  [T+{delay:.1f}s] Killing {victim} via 'docker stop' ...")
+        subprocess.run(["docker", "stop", victim],
+                       check=False, capture_output=True)
+        return kill_time
+
+    async def poll_recovery(kill_time_fut):
+        kill_time = await kill_time_fut
+        while True:
+            await asyncio.sleep(0.5)
+            try:
+                current = set(get_replicas(lb_url)["message"]["replicas"])
+                if victim not in current and len(current) == 3:
+                    recovery_time = time.perf_counter()
+                    return kill_time, recovery_time, current
+            except Exception:
+                continue
+
+    async def orchestrate():
+        load_task = asyncio.create_task(send_streaming_load())
+        kill_task = asyncio.create_task(kill_after_delay(5.0))
+        recovery_task = asyncio.create_task(poll_recovery(kill_task))
+        results = await load_task
+        kill_time, recovery_time, replicas_after = await recovery_task
+        return results, kill_time, recovery_time, replicas_after
+
+    print(f"\n  Firing {n_requests:,} requests, killing at T+5s...")
+    results, kill_time, recovery_time, replicas_after = asyncio.run(orchestrate())
+
+    recovery_secs = recovery_time - kill_time
+    print(f"\n  Kill -> replacement observable: {recovery_secs:.2f}s")
+    print(f"  Replicas after recovery: {sorted(replicas_after)}")
+
+    csv_path = results_dir / "a3_timeline.csv"
+    t0 = results[0][0]
+    with csv_path.open("w", newline="") as f:
+        import csv as csvmod
+        w = csvmod.writer(f)
+        w.writerow(["t_seconds", "request_id", "server_id", "latency_ms", "ok"])
+        for t, req_id, server_id, latency, ok in results:
+            w.writerow([f"{t - t0:.3f}", req_id, server_id, f"{latency:.2f}", ok])
+
+    _plot_a3_timeline(csv_path, kill_time - t0, recovery_time - t0,
+                       results_dir / "a3_timeline.png", victim)
+
+    summary = {
+        "experiment": "A-3",
+        "victim": victim,
+        "kill_at_seconds": kill_time - t0,
+        "recovery_at_seconds": recovery_time - t0,
+        "recovery_duration_seconds": recovery_secs,
+        "replicas_after": sorted(replicas_after),
+        "total_requests": len(results),
+        "failed_requests": sum(1 for r in results if not r[4]),
+    }
+    with (results_dir / "a3_summary.json").open("w") as f:
+        json.dump(summary, f, indent=2)
+    print(f"  Summary -> {results_dir / 'a3_summary.json'}")
 
 
 def experiment_a4(lb_url: str, n_requests: int, concurrency: int,
@@ -268,6 +332,48 @@ def experiment_a4(lb_url: str, n_requests: int, concurrency: int,
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+def _plot_a3_timeline(csv_path: Path, kill_at: float, recovery_at: float,
+                      out: Path, victim: str) -> None:
+    """Plot latency-over-time with kill and recovery markers."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    rows = load_csv(csv_path)
+    times = [float(r["t_seconds"]) for r in rows]
+    latencies = [float(r["latency_ms"]) for r in rows]
+    ok_flags = [r["ok"] == "True" for r in rows]
+
+    fig, ax = plt.subplots(figsize=(12, 6))
+
+    ok_t = [t for t, ok in zip(times, ok_flags) if ok]
+    ok_l = [l for l, ok in zip(latencies, ok_flags) if ok]
+    fail_t = [t for t, ok in zip(times, ok_flags) if not ok]
+    fail_l = [l for l, ok in zip(latencies, ok_flags) if not ok]
+
+    ax.scatter(ok_t, ok_l, s=8, alpha=0.5, color="#4e79a7", label="OK")
+    if fail_t:
+        ax.scatter(fail_t, fail_l, s=20, alpha=0.8, color="#e15759",
+                   label="Failed", marker="x")
+
+    ax.axvline(kill_at, color="#e15759", linestyle="--", linewidth=2,
+               label=f"Kill {victim} (T={kill_at:.1f}s)")
+    ax.axvline(recovery_at, color="#59a14f", linestyle="--", linewidth=2,
+               label=f"Recovery observed (T={recovery_at:.1f}s)")
+
+    ax.set_xlabel("Time (seconds since start of experiment)")
+    ax.set_ylabel("Request latency (ms)")
+    ax.set_title(f"A-3: Recovery after {victim} killed  "
+                 f"(recovery = {recovery_at - kill_at:.2f}s)",
+                 fontweight="bold")
+    ax.legend(loc="upper right")
+
+    plt.tight_layout()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"  Saved timeline -> {out}")
 
 def _print_distribution_summary(rows: list[dict]) -> None:
     """Quick console summary of request distribution."""
