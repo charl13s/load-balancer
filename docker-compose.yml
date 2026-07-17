@@ -1,0 +1,33 @@
+# ICS 4104 Assignment 1 — Load Balancer stack
+#
+# Only the LB itself is a compose service. The N server containers are
+# spawned by the LB at runtime via docker_manager, so they never appear here.
+# The Makefile builds `lb-server:latest` separately.
+
+services:
+  lb:
+    build:
+      context: ./loadbalancer
+      dockerfile: Dockerfile
+    image: lb-loadbalancer:latest
+    container_name: lb
+    hostname: lb
+    privileged: true                # required to mount the docker socket
+    ports:
+      - "5000:5000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - net1
+    environment:
+      DEFAULT_N: "3"
+      SLOTS: "512"
+      VIRTUALS: "9"
+      HEARTBEAT_INTERVAL: "5"
+      HEARTBEAT_TIMEOUT: "2"
+      STARTUP_GRACE: "3"
+    restart: unless-stopped
+
+networks:
+  net1:
+    external: true                  # created by `make network`, not by compose
