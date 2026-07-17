@@ -17,6 +17,7 @@ import random
 import string
 import threading
 
+import requests
 from flask import Flask, jsonify, request
 
 logging.basicConfig(
@@ -26,12 +27,28 @@ logging.basicConfig(
 
 from flask import Flask, jsonify, request
 
-# === MOCK imports - replace in substeps 3b and 3c =========================
-from _mocks.mock_hash import MockConsistentHash as ConsistentHash
-from _mocks.mock_docker import (
-    spawn_server, kill_server, list_servers, is_alive,
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
-# ==========================================================================
+
+# === Real vs mock module selection ==========================================
+# Default: use the real modules. Set USE_MOCKS=1 to develop app.py locally
+# without spawning real containers (useful for iterating on route logic).
+USE_MOCKS = os.environ.get("USE_MOCKS") == "1"
+
+if USE_MOCKS:
+    from _mocks.mock_hash import MockConsistentHash as ConsistentHash
+    from _mocks.mock_docker import (
+        spawn_server, kill_server, list_servers, is_alive,
+    )
+    logging.getLogger(__name__).info("USE_MOCKS=1 - using mock hash + mock docker")
+else:
+    from consistent_hash import ConsistentHash
+    from docker_manager import (
+        spawn_server, kill_server, list_servers, is_alive,
+    )
+# ============================================================================
 
 
 app = Flask(__name__)
@@ -226,7 +243,7 @@ def rm():
 @app.route("/<path:p>", methods=["GET"])
 def proxy(p):
     """Route a client request to one of the server replicas via consistent
-    hashing. Only /home is a valid path on our servers (per Task 1 spec)."""
+    hashing, then proxy the GET to that server and return its response."""
     if p != "home":
         return jsonify({
             "message": f"<Error> '/{p}' endpoint does not exist in server replicas",
@@ -236,6 +253,9 @@ def proxy(p):
     # PDF: assume request IDs are 6-digit random numbers
     request_id = random.randint(100_000, 999_999)
 
+    # Look up the chosen server and its hostname under lock, but release
+    # the lock BEFORE making the HTTP call so /add and /rm stay responsive
+    # while the proxy is waiting on the server.
     with state_lock:
         try:
             sid = ring.get_server(request_id)
@@ -244,17 +264,47 @@ def proxy(p):
                 "message": "<Error> No servers available",
                 "status": "failure",
             }), 503
+        # Reverse-lookup: given server_id, find hostname
+        name = next((n for n, s in name_to_id.items() if s == sid), None)
 
-    # MOCKED proxy: synthesize what the real server would return.
-    # Real HTTP proxy goes here in substep 3c.
-    return jsonify({
-        "message": f"Hello from Server: {sid}",
-        "status": "successful",
-    }), 200
+    if name is None:
+        # Race: server was chosen but removed between lookup and now
+        return jsonify({
+            "message": "<Error> Chosen server no longer exists",
+            "status": "failure",
+        }), 503
+
+    # Real proxy: forward the GET to the chosen server, return its response.
+    if USE_MOCKS:
+        # Mocks don't run real HTTP servers - synthesize the response.
+        return jsonify({
+            "message": f"Hello from Server: {sid}",
+            "status": "successful",
+        }), 200
+
+    try:
+        r = requests.get(f"http://{name}:5000/{p}", timeout=2)
+        return r.json(), r.status_code
+    except requests.RequestException as e:
+        app.logger.warning("proxy: %s failed for %s: %s", name, p, e)
+        return jsonify({
+            "message": f"<Error> Failed to reach {name}: {e}",
+            "status": "failure",
+        }), 502
 
 
 if __name__ == "__main__":
     _bootstrap_initial_servers()
+
+    # Give freshly-spawned server containers a chance to bind their sockets
+    # before the heartbeat starts probing them. Without this pause, the very
+    # first heartbeat cycle can see a container as "dead" purely because
+    # Flask inside it hasn't finished starting up.
+    STARTUP_GRACE = float(os.environ.get("STARTUP_GRACE", "3"))
+    if not USE_MOCKS and STARTUP_GRACE > 0:
+        app.logger.info("startup: waiting %.1fs for server containers to be ready", STARTUP_GRACE)
+        import time
+        time.sleep(STARTUP_GRACE)
 
     # Heartbeat must start AFTER bootstrap so it doesn't see an empty ring.
     # daemon=True means the thread dies with the main process on Ctrl+C.
