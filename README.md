@@ -1,12 +1,12 @@
 # Distributed Load Balancer
 
-**ICS 4104: Distributed Systems — Assignment 1**
+**Programming Project**
 
 A load balancer that routes asynchronous HTTP requests across a dynamically-sized pool of replicated web servers using consistent hashing, all containerized on a single Docker network. The system self-heals: dead servers are detected and respawned automatically.
 
 Repository: <https://github.com/charl13s/load-balancer>
 
-**Video demo:** [https://drive.google.com/…]  *(add link before submission)*
+**Video demo:** [https://drive.google.com/…]  
 
 ---
 
@@ -525,10 +525,10 @@ Individual contributions are also reflected in the commit history at <https://gi
 
 | Member | Responsibilities |
 |--------|------------------|
-| **[Name 1] (charl13s)** — Lead / Integrator | Load balancer Flask app (`app.py`), heartbeat monitor, docker-compose orchestration, Makefile, load balancer container, hash version switching, integration testing, this README |
-| **[Name 2] (ED)** — Consistent hashing | `hashing/consistent_hash.py`, pytest unit tests, linear-probing collision handling, design write-up in section 9 |
-| **[Name 3] (SK)** — Server + Docker manager | `server/server.py` and its Dockerfile, `loadbalancer/docker_manager.py` using the Docker Python SDK, container-lifecycle idempotency, `test_docker_manager.py` |
-| **[Name 4] (partD)** — Analysis | `analysis/load_test.py` async client, `analysis/plots.py` chart generation, `analysis/run_experiments.py` orchestration for A-1 through A-4 |
+| **Shawn Kuria (SK)** — Server + Docker manager | `server/server.py` and its Dockerfile, `loadbalancer/docker_manager.py` using the Docker Python SDK, container-lifecycle idempotency, `test_docker_manager.py` |
+| **Charles Murage** —  Load balancer Flask app (`app.py`), heartbeat monitor, docker-compose orchestration, Makefile, load balancer container, hash version switching, integration testing, this README |
+| **Erika Abuchie ** — Consistent hashing | `hashing/consistent_hash.py`, pytest unit tests, linear-probing collision handling, design write-up in section 9 |
+| **Timothy Munyiri** — Analysis | `analysis/load_test.py` async client, `analysis/plots.py` chart generation, `analysis/run_experiments.py` orchestration for A-1 through A-4 |
 
 ---
 
