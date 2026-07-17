@@ -11,6 +11,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Application code. _mocks/ ships for now; deleted after 3b/3c integration.
 COPY app.py .
+COPY consistent_hash.py .
+COPY docker_manager.py .
 COPY _mocks/ _mocks/
 
 # Unbuffered stdout so `docker logs lb` streams in real time.
