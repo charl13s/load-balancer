@@ -12,6 +12,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Application code. _mocks/ ships for now; deleted after 3b/3c integration.
 COPY app.py .
 COPY consistent_hash.py .
+COPY consistent_hash_v2.py .
 COPY docker_manager.py .
 COPY _mocks/ _mocks/
 
