@@ -6,7 +6,7 @@ A load balancer that routes asynchronous HTTP requests across a dynamically-size
 
 Repository: <https://github.com/charl13s/load-balancer>
 
-**Video demo:** [https://drive.google.com/…]  
+**Video demo:** [https://drive.google.com/…]
 
 ---
 
@@ -35,7 +35,7 @@ A load balancer is a piece of infrastructure that distributes incoming client re
 This project implements a load balancer that:
 
 - Manages **N replicated web servers** dynamically (add, remove, respawn on failure).
-- Routes each client request to a chosen server using a **consistent hashing** algorithm — the same request always lands on the same server, and adding or removing a server only re-distributes a small fraction of traffic.
+- Routes each client request to a chosen server using a **consistent hashing** algorithm, so the same request always lands on the same server, and adding or removing a server only re-distributes a small fraction of traffic.
 - Runs entirely inside Docker containers on a shared network, with the load balancer itself being a container that spawns and kills sibling containers via the host's Docker socket.
 - Detects dead servers via periodic HTTP heartbeats and spawns replacements automatically.
 - Exposes a REST API for clients (`/<path>`) and operators (`/rep`, `/add`, `/rm`).
@@ -149,7 +149,7 @@ Installed automatically per component. Not needed on the host except for tests a
 git clone https://github.com/charl13s/load-balancer.git
 cd load-balancer
 
-# 2. (Optional) Create a Python virtualenv on the host — needed for tests
+# 2. (Optional) Create a Python virtualenv on the host, needed for tests
 #    and analysis experiments. NOT needed just to run the load balancer.
 python3 -m venv .venv
 source .venv/bin/activate
@@ -241,7 +241,7 @@ Override at `make up` time:
 | `HASH_VERSION`      | v1      | `v1` = spec hash functions; `v2` = redesigned (Task 4 A-4) |
 | `USE_MOCKS`         | (unset) | Set to `1` to run the LB with in-memory mocks for local dev |
 
-Example — start with 5 servers using the v2 hash:
+Example: start with 5 servers using the v2 hash:
 
 ```bash
 DEFAULT_N=5 HASH_VERSION=v2 make up
@@ -298,8 +298,8 @@ Response shapes mirror `/add`.
 ### `GET /<path>`
 Route a client request. The load balancer picks a server via consistent hashing and proxies the GET to that server. Only `/home` is a registered path on the managed servers.
 
-- `GET /home` → JSON from the chosen server (`Hello from Server: <ID>`).
-- `GET /anything_else` → HTTP 400 `<Error> '/anything_else' endpoint does not exist in server replicas`.
+- `GET /home` returns JSON from the chosen server (`Hello from Server: <ID>`).
+- `GET /anything_else` returns HTTP 400 `<Error> '/anything_else' endpoint does not exist in server replicas`.
 
 ---
 
@@ -307,7 +307,7 @@ Route a client request. The load balancer picks a server via consistent hashing 
 
 Three layers of tests are provided.
 
-### 8.1 Unit tests — hashing module
+### 8.1 Unit tests: hashing module
 
 Pytest tests covering ring initialization, add/remove semantics, deterministic lookup, distribution sanity, and probing under forced collisions.
 
@@ -324,7 +324,7 @@ make test
 
 All 6 tests should pass.
 
-### 8.2 Integration test — Docker manager
+### 8.2 Integration test: Docker manager
 
 Manual script that verifies the Docker SDK integration end-to-end. Requires the server image to be built (`make build-server`) and the `net1` network to exist.
 
@@ -335,7 +335,7 @@ python test_docker_manager.py
 
 Expected: `spawn_server: OK`, `list_servers: OK -> ['dm-test-s1', 'dm-test-s2']`, `kill_server: OK`, `idempotent kill: OK`, `ALL TESTS PASSED`.
 
-### 8.3 End-to-end test — heartbeat replacement
+### 8.3 End-to-end test: heartbeat replacement
 
 Manual script that runs the heartbeat loop against the mock docker_manager, simulates a server death via `_set_alive(False)`, and confirms the LB spawns a replacement.
 
@@ -356,7 +356,7 @@ See section 11.
 
 ### Consistent hashing over a 512-slot ring
 
-Each request hashes to a slot; each server occupies K=9 virtual slots. Clockwise lookup finds the responsible server. This gives O(1) placement and O(M) worst-case lookup (M=512, effectively constant). Slot collisions during virtual placement are resolved with **linear probing** — simpler than quadratic and adequate given K/M = 27/512 = 5% density.
+Each request hashes to a slot; each server occupies K=9 virtual slots. Clockwise lookup finds the responsible server. This gives O(1) placement and O(M) worst-case lookup (M=512, effectively constant). Slot collisions during virtual placement are resolved with **linear probing**, which is simpler than quadratic and adequate given K/M = 27/512 = 5% density.
 
 ### Poll-based heartbeat over Docker events
 
@@ -368,11 +368,11 @@ When `Server-2` (id=2) dies and gets replaced, the new container gets id=4 (next
 
 ### Privileged container with mounted Docker socket
 
-The LB spawns and kills sibling containers by talking to the host's Docker daemon via `/var/run/docker.sock`. This requires (a) mounting the socket into the container and (b) running the container as `--privileged`. The Docker SDK is used instead of `os.popen("docker run …")` for cleaner error handling and no shell-escape concerns.
+The LB spawns and kills sibling containers by talking to the host's Docker daemon via `/var/run/docker.sock`. This requires (a) mounting the socket into the container and (b) running the container as `--privileged`. The Docker SDK is used instead of `os.popen("docker run ...")` for cleaner error handling and no shell-escape concerns.
 
 ### USE_MOCKS environment switch for local iteration
 
-Setting `USE_MOCKS=1` swaps the real hashing and Docker manager for in-memory mocks. This lets the LB run without any Docker infrastructure — useful for iterating on route logic and for the async client's development. Same code path; only two imports change.
+Setting `USE_MOCKS=1` swaps the real hashing and Docker manager for in-memory mocks. This lets the LB run without any Docker infrastructure, which is useful for iterating on route logic and for the async client's development. Same code path; only two imports change.
 
 ### HASH_VERSION environment switch
 
@@ -416,7 +416,7 @@ make analysis           # all four in sequence
 
 Raw CSVs, JSON summaries, and PNG charts are written to `analysis/results/`.
 
-### 11.1 A-1 — Distribution with N=3 (v1 hash)
+### 11.1 A-1: Distribution with N=3 (v1 hash)
 
 10,000 requests to `/home` with 3 servers. Bar chart of request count per server.
 
@@ -428,11 +428,11 @@ Raw CSVs, JSON summaries, and PNG charts are written to `analysis/results/`.
 | Server 3 | 1,059 | 10.6% |
 | Server 2 |   466 |  4.7% |
 
-**Observation.** One server handled roughly 18× the traffic of another. This is the direct consequence of the assignment's hash function `Φ(i, j) = i² + j² + 2j + 25`: for small values of `i` and `j`, all 27 virtual server slots cluster in the range 26 to 130. The remaining ~380 slots wrap clockwise and land on whoever owns the first occupied slot after the empty region — heavily favoring one server.
+**Observation.** One server handled roughly 18x the traffic of another. This is the direct consequence of the assignment's hash function `Φ(i, j) = i² + j² + 2j + 25`: for small values of `i` and `j`, all 27 virtual server slots cluster in the range 26 to 130. The remaining ~380 slots wrap clockwise and land on whoever owns the first occupied slot after the empty region, heavily favoring one server.
 
 This is a real limitation of the spec hash, not a bug in the implementation. A-4 demonstrates the improvement from redesigned hash functions.
 
-### 11.2 A-2 — Scaling behaviour (v1 hash, N = 2 to 6)
+### 11.2 A-2: Scaling behaviour (v1 hash, N = 2 to 6)
 
 For each N from 2 to 6, run 10,000 requests. Line chart of average load per server.
 
@@ -446,13 +446,13 @@ For each N from 2 to 6, run 10,000 requests. Line chart of average load per serv
 | 5 | 2,000              | Server 2        | 78.0% |
 | 6 | 1,667              | Server 2        | 71.9% |
 
-**Observation.** The mean load per server drops as expected (average = 10,000/N — a mathematical inevitability). But the *distribution* stays broken. The dominant server continues to handle roughly 4-7× more traffic than the others, regardless of how many additional servers are added.
+**Observation.** The mean load per server drops as expected (average = 10,000/N, a mathematical inevitability). But the *distribution* stays broken. The dominant server continues to handle roughly 4 to 7x more traffic than the others, regardless of how many additional servers are added.
 
 **This is the key insight of the experiment:** with the spec's hash function, horizontally scaling out does not fix load imbalance. It merely adds mostly-idle capacity. A load balancer whose distribution collapses onto one server defeats the purpose of load balancing.
 
 Per-N distribution charts (`a2_bar_n2.png` through `a2_bar_n6.png`) confirm the same skew at each N.
 
-### 11.3 A-3 — Failure and recovery
+### 11.3 A-3: Failure and recovery
 
 Fire 10,000 async requests; kill one server via `docker stop` at T=5s; measure the time until the LB spawns a replacement and requests continue succeeding.
 
@@ -468,23 +468,23 @@ Fire 10,000 async requests; kill one server via `docker stop` at T=5s; measure t
 
 **Observation.** Recovery time decomposes roughly as:
 
-- **≤5 s** — worst-case wait for the next heartbeat cycle to notice the death (heartbeat interval is 5s).
-- **~1 s** — `docker run` for the replacement container.
-- **~5 s** — new Flask process binding to port 5000 inside the fresh container.
-- **≤0.5 s** — polling latency of the recovery observer.
+- **≤5 s:** worst-case wait for the next heartbeat cycle to notice the death (heartbeat interval is 5s).
+- **~1 s:** `docker run` for the replacement container.
+- **~5 s:** new Flask process binding to port 5000 inside the fresh container.
+- **≤0.5 s:** polling latency of the recovery observer.
 
 **Trade-off worth naming.** Recovery could be halved by shortening `HEARTBEAT_INTERVAL` to 2s, at the cost of doubled network chatter and more false positives from transient slowness. Faster detection also requires a stricter timeout, which risks flapping under load. The default of 5s is a reasonable compromise.
 
-Only 12 requests failed during the 12-second outage window — the LB's routing logic gracefully handles the case where the chosen server has become unreachable (`requests.RequestException` → HTTP 502 to the client). No requests were lost after the replacement came online.
+Only 12 requests failed during the 12-second outage window. The LB's routing logic gracefully handles the case where the chosen server has become unreachable (`requests.RequestException` returns HTTP 502 to the client). No requests were lost after the replacement came online.
 
-### 11.4 A-4 — Modified hash functions
+### 11.4 A-4: Modified hash functions
 
 We designed alternative hash functions to fix the clustering problem observed in A-1 and A-2.
 
 **Design.** Use large multipliers coprime to M=512 (any odd number, since 512 = 2⁹) so multiplication becomes a permutation modulo 512:
 
-- `H(i) = (i × 2654435761 + 0xA5A5A5A5)` — Fibonacci-style multiplier with a shift so small `i` values don't map to small outputs.
-- `Φ(i, j) = (i × 2246822519) XOR (j × 2654435761)` — two independently-scaled inputs XOR-mixed so nothing clusters.
+- `H(i) = (i × 2654435761 + 0xA5A5A5A5)`: Fibonacci-style multiplier with a shift so small `i` values don't map to small outputs.
+- `Φ(i, j) = (i × 2246822519) XOR (j × 2654435761)`: two independently-scaled inputs XOR-mixed so nothing clusters.
 
 All results taken mod 512. The class API is unchanged; only the two hash functions differ.
 
@@ -498,17 +498,17 @@ Comparison of the worst-case skew (dominant server share divided by weakest serv
 
 | N | v1 skew (spec) | v2 skew (redesigned) | Improvement |
 |--:|---------------:|---------------------:|:-----------:|
-| 2 |  7.0×          | 1.36×                | 5.1× better |
-| 3 | 17.6×          | 1.28×                | 13.7× better |
-| 4 | 20.6×          | 3.4×                 | 6.1× better |
-| 5 | 20.4×          | 2.0×                 | 10.2× better |
-| 6 | 44.9×          | 1.8×                 | 24.9× better |
+| 2 |  7.0x          | 1.36x                | 5.1x better |
+| 3 | 17.6x          | 1.28x                | 13.7x better |
+| 4 | 20.6x          | 3.4x                 | 6.1x better |
+| 5 | 20.4x          | 2.0x                 | 10.2x better |
+| 6 | 44.9x          | 1.8x                 | 24.9x better |
 
-**Observation.** The redesigned hash improves distribution dramatically — at N=3 the worst-case skew drops from 18× to 1.28×, and at N=6 from 45× to 1.8×.
+**Observation.** The redesigned hash improves distribution dramatically. At N=3 the worst-case skew drops from 18x to 1.28x, and at N=6 from 45x to 1.8x.
 
 Notice that v2 gets **better** as N grows: with more virtual servers, the ring becomes denser and the clockwise wrap-around covers smaller arcs. This is the signature of a functioning consistent hash.
 
-**Why v2 is still imperfect at low N.** With K=9 virtual servers per physical server, N=3 gives only 27 occupied slots out of 512 (5.3% density). Even with a well-distributed hash, that leaves 95% of slots empty, forcing many requests to wrap around to whichever server happens to own the first occupied slot past a gap. Empirically, K ≈ 50 would achieve near-uniform distribution — but the assignment specifies K = log₂(M) = 9. This is a documented weakness of small-K consistent hashing that the spec's K = log₂(M) rule does not fully solve.
+**Why v2 is still imperfect at low N.** With K=9 virtual servers per physical server, N=3 gives only 27 occupied slots out of 512 (5.3% density). Even with a well-distributed hash, that leaves 95% of slots empty, forcing many requests to wrap around to whichever server happens to own the first occupied slot past a gap. Empirically, K ≈ 50 would achieve near-uniform distribution, but the assignment specifies K = log₂(M) = 9. This is a documented weakness of small-K consistent hashing that the spec's K = log₂(M) rule does not fully solve.
 
 ### 11.5 Summary of findings
 
@@ -523,19 +523,19 @@ Notice that v2 gets **better** as N grows: with more virtual servers, the ring b
 
 Individual contributions are also reflected in the commit history at <https://github.com/charl13s/load-balancer/graphs/contributors>.
 
-| Member | Responsibilities |
-|--------|------------------|
-| **Shawn Kuria (SK)** — Server + Docker manager | `server/server.py` and its Dockerfile, `loadbalancer/docker_manager.py` using the Docker Python SDK, container-lifecycle idempotency, `test_docker_manager.py` |
-| **Charles Murage** —  Load balancer Flask app (`app.py`), heartbeat monitor, docker-compose orchestration, Makefile, load balancer container, hash version switching, integration testing, this README |
-| **Erika Abuchie ** — Consistent hashing | `hashing/consistent_hash.py`, pytest unit tests, linear-probing collision handling, design write-up in section 9 |
-| **Timothy Munyiri** — Analysis | `analysis/load_test.py` async client, `analysis/plots.py` chart generation, `analysis/run_experiments.py` orchestration for A-1 through A-4 |
+| Member | Role | Responsibilities |
+|--------|------|------------------|
+| **Charles Murage** | Lead / Integrator | Load balancer Flask app (`app.py`), heartbeat monitor, docker-compose orchestration, Makefile, load balancer container, hash version switching, integration testing, this README |
+| **Shawn Kuria** | Server + Docker manager | `server/server.py` and its Dockerfile, `loadbalancer/docker_manager.py` using the Docker Python SDK, container-lifecycle idempotency, `test_docker_manager.py` |
+| **Erika Abuchie** | Consistent hashing | `hashing/consistent_hash.py`, pytest unit tests, linear-probing collision handling, design write-up in section 9 |
+| **Timothy Munyiri** | Analysis | `analysis/load_test.py` async client, `analysis/plots.py` chart generation, `analysis/run_experiments.py` orchestration for A-1 through A-4 |
 
 ---
 
 ## 13. References
 
-- Assignment brief: *ICS 4104 Distributed Systems — Assignment 1: Implementing a Customizable Load Balancer*.
+- Assignment brief: *ICS 4104 Distributed Systems, Assignment 1: Implementing a Customizable Load Balancer*.
 - Reference implementation cited by the assignment: <https://github.com/prasenjit52282/shardQ>.
-- Roughgarden, T. and Valiant, G. "CS168: Lecture 1 — Introduction and Consistent Hashing." Stanford, 2022.
+- Roughgarden, T. and Valiant, G. "CS168 Lecture 1: Introduction and Consistent Hashing." Stanford, 2022.
 - Li, J., Nie, Y., Zhou, S. "A dynamic load balancing algorithm based on consistent hash." *IMCEC 2018*.
 - Docker documentation: <https://docs.docker.com/>.
