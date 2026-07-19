@@ -24,7 +24,7 @@ Repository: <https://github.com/charl13s/load-balancer>
 10. [Assumptions](#10-assumptions)
 11. [Performance analysis (Task 4)](#11-performance-analysis-task-4)
 12. [Contributions](#12-contributions)
-13. [References](#13-references)
+
 
 ---
 
@@ -532,10 +532,4 @@ Individual contributions are also reflected in the commit history at <https://gi
 
 ---
 
-## 13. References
 
-- Assignment brief: *ICS 4104 Distributed Systems, Assignment 1: Implementing a Customizable Load Balancer*.
-- Reference implementation cited by the assignment: <https://github.com/prasenjit52282/shardQ>.
-- Roughgarden, T. and Valiant, G. "CS168 Lecture 1: Introduction and Consistent Hashing." Stanford, 2022.
-- Li, J., Nie, Y., Zhou, S. "A dynamic load balancing algorithm based on consistent hash." *IMCEC 2018*.
-- Docker documentation: <https://docs.docker.com/>.
